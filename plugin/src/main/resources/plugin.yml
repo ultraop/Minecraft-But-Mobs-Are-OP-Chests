@@ -1,9 +1,9 @@
 name: MobChests
-version: 0.1.0-SNAPSHOT
+version: 1.0.0-rc.1
 main: in.ultraop.mobchests.UltraOPMobChestsPlugin
 api-version: '26.3'
 description: Mob chests with strength-scaled loot and rare mob-themed weapons.
-authors: [MobChests Team]
+authors: [UltraOP]
 load: POSTWORLD
 commands:
   mobchests:

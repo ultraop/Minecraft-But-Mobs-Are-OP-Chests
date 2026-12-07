@@ -23,3 +23,13 @@ assert 'holder.bind(inventory)' in l.split('private Inventory loadSavedInventory
 assert 'Missing saved loot for used chest' in l
 assert 'Saved loot exceeds chest capacity; original data retained' in l
 assert 'opener.getLocation().distanceSquared(mob.getLocation()) > 64.0' in l
+
+assert 'revealPendingKey' in l and 'remove(revealPendingKey)' in l
+assert 'freeze.timeout-seconds' in l
+assert 'live != null ? live.getContents()' in l
+assert 'recordDiscovery(player, mob, relicCount, cinematic)' in l
+assert 'relic_id' in m
+assert 'count % 10 == 0' in l
+version='1.0.0-rc.1'
+for path in ['README.md','CHANGELOG.md','PROJECT_STATUS.md','build.gradle.kts','plugin/src/main/resources/plugin.yml','.github/workflows/build.yml']:
+    assert version in Path(path).read_text(), path

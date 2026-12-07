@@ -153,6 +153,7 @@ public final class CustomMobItems {
                 new NamespacedKey("mobchests","relic_attack_damage"),95.0,
                 AttributeModifier.Operation.ADD_NUMBER,EquipmentSlotGroup.MAINHAND));
         }
+        meta.getPersistentDataContainer().set(new NamespacedKey("mobchests", "relic_id"), org.bukkit.persistence.PersistentDataType.STRING, d.id());
         item.setItemMeta(meta);
         return item;
     }

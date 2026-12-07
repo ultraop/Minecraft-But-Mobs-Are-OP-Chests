@@ -3,6 +3,9 @@ package in.ultraop.mobchests.listener;
 import in.ultraop.mobchests.UltraOPMobChestsPlugin;
 import in.ultraop.mobchests.inventory.MobChestInventoryHolder;
 import in.ultraop.mobchests.loot.MobLootGenerator;
+import in.ultraop.mobchests.loot.CustomMobItems;
+import net.kyori.adventure.title.Title;
+import java.time.Duration;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -81,6 +84,8 @@ public final class MobChestListener implements Listener {
     private final NamespacedKey anchorPitchKey;
     private final NamespacedKey chestUsedKey;
     private final NamespacedKey chestLootKey;
+    private final NamespacedKey revealPendingKey;
+    private final NamespacedKey discoveredCountKey;
 
     private final Map<UUID, BukkitTask> freezeTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> poseTasks = new HashMap<>();
@@ -104,6 +109,8 @@ public final class MobChestListener implements Listener {
         anchorPitchKey = key("anchor_pitch");
         chestUsedKey = key("chest_used");
         chestLootKey = key("chest_loot");
+        revealPendingKey = key("reveal_pending");
+        discoveredCountKey = key("discovered_count");
     }
 
     private NamespacedKey key(String value) {
@@ -198,6 +205,13 @@ public final class MobChestListener implements Listener {
                 return;
             }
 
+            int timeout = Math.max(5, Math.min(300, plugin.getConfig().getInt("freeze.timeout-seconds", 30))) * 20;
+            if (ticks[0] >= timeout || !isSupported(mob)) {
+                stopTask(freezeTasks.remove(id));
+                restoreNormalState(mob);
+                setState(mob, NORMAL);
+                return;
+            }
             applyFrozenState(mob);
             Location anchor = readAnchor(mob);
             if (anchor == null) {
@@ -287,6 +301,7 @@ public final class MobChestListener implements Listener {
             Inventory savedInventory = loadSavedInventory(mob);
             inventory = savedInventory != null ? savedInventory
                     : MobLootGenerator.create(id, mob.getType(), mob.getWorld().getEnvironment(), plugin);
+            if (savedInventory == null) mob.getPersistentDataContainer().set(revealPendingKey, PersistentDataType.BYTE, (byte) 1);
         } catch (RuntimeException exception) {
             plugin.getLogger().severe("Could not prepare mob chest loot for " + id + ": " + exception.getMessage());
             recoverToFrozen(mob);
@@ -310,8 +325,21 @@ public final class MobChestListener implements Listener {
         mob.getWorld().playSound(effectLocation, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, rocketVolume, 1.2F);
         mob.getWorld().spawnParticle(Particle.END_ROD, effectLocation, 8, 0.12, 0.12, 0.12, 0.025);
 
+        boolean firstReveal = mob.getPersistentDataContainer().getOrDefault(revealPendingKey, PersistentDataType.BYTE, (byte) 0) == 1;
+        boolean cinematic = firstReveal && plugin.getConfig().getBoolean("cinematic.enabled", true);
+        int relicCount = countRelics(inventory);
+        int duration = cinematic ? Math.max(plugin.settings().openAnimationTicks(),
+                Math.max(12, Math.min(60, plugin.getConfig().getInt("cinematic.reveal-ticks", 32))))
+                : plugin.settings().openAnimationTicks();
+        if (cinematic) {
+            player.showTitle(Title.title(Component.text("TREASURE FOUND", NamedTextColor.GOLD),
+                    Component.text(mob.getType().name().replace('_', ' '), NamedTextColor.YELLOW),
+                    Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(900), Duration.ofMillis(250))));
+            mob.getWorld().playSound(effectLocation, Sound.BLOCK_NOTE_BLOCK_PLING, 0.65F, 0.7F);
+            mob.getWorld().spawnParticle(Particle.END_ROD, effectLocation, 20, 0.4, 0.4, 0.4, 0.03);
+        }
         animateHeadPitch(mob, anchor.getPitch(), plugin.settings().openingHeadPitchDegrees(),
-                plugin.settings().openAnimationTicks(), OPENING, () -> {
+                duration, OPENING, () -> {
                     if (!mob.isValid() || mob.isDead()) return;
                     if (!player.isOnline() || !player.getWorld().equals(mob.getWorld())
                             || player.getLocation().distanceSquared(mob.getLocation()) > 64.0) {
@@ -333,7 +361,12 @@ public final class MobChestListener implements Listener {
                             finishSession(id, false);
                             return;
                         }
-                        player.sendActionBar(Component.text("Take what you need. Close the inventory and right-click the mob again to reopen this chest."));
+                        if (firstReveal) {
+                            mob.getPersistentDataContainer().remove(revealPendingKey);
+                            recordDiscovery(player, mob, relicCount, cinematic);
+                        } else {
+                            player.sendActionBar(Component.text("Remaining treasure — no new loot roll."));
+                        }
                     } catch (RuntimeException exception) {
                         plugin.getLogger().severe("Could not open mob chest GUI for " + id + ": " + exception.getMessage());
                         persistInventory(mob, inventory);
@@ -341,6 +374,38 @@ public final class MobChestListener implements Listener {
                         player.sendMessage("§cThe chest GUI failed to open. Remaining loot is saved on the mob.");
                     }
                 });
+    }
+
+    private int countRelics(Inventory inventory) {
+        int count = 0;
+        NamespacedKey relicKey = new NamespacedKey("mobchests", "relic_id");
+        for (ItemStack item : inventory.getContents()) {
+            if (item != null && item.hasItemMeta()
+                    && item.getItemMeta().getPersistentDataContainer().has(relicKey, PersistentDataType.STRING)) count++;
+        }
+        return count;
+    }
+
+    private void recordDiscovery(Player player, Mob mob, int relicCount, boolean cinematic) {
+        PersistentDataContainer data = player.getPersistentDataContainer();
+        int previous = data.getOrDefault(discoveredCountKey, PersistentDataType.INTEGER, 0);
+        int count = previous == Integer.MAX_VALUE ? previous : Math.max(0, previous) + 1;
+        data.set(discoveredCountKey, PersistentDataType.INTEGER, count);
+        if (!cinematic) return;
+        Location location = mob.getLocation().add(0, Math.max(0.7, mob.getHeight() * 0.7), 0);
+        if (relicCount > 0) {
+            mob.getWorld().spawnParticle(Particle.END_ROD, location, 45, 0.55, 0.55, 0.55, 0.07);
+            mob.getWorld().playSound(location, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.85F, 1.0F);
+            player.sendMessage(Component.text("LEGENDARY RELIC! x" + relicCount, NamedTextColor.LIGHT_PURPLE));
+        } else {
+            mob.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, location, 12, 0.35, 0.35, 0.35, 0.02);
+            mob.getWorld().playSound(location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.65F, 1.2F);
+        }
+        if (count % 10 == 0) {
+            player.sendMessage(Component.text("TREASURE MILESTONE: " + count + " new mob chests!", NamedTextColor.GOLD));
+            player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.55F, 1.25F);
+        }
+        player.sendActionBar(Component.text("Chests discovered: " + count + " | Relics: " + relicCount, NamedTextColor.GOLD));
     }
 
     private void animateHeadPitch(Mob mob, float startPitch, float endPitch,
@@ -638,9 +703,13 @@ public final class MobChestListener implements Listener {
         UUID id = mob.getUniqueId();
         stopTask(freezeTasks.remove(id));
         stopTask(poseTasks.remove(id));
+        Inventory live = activeInventories.remove(id);
+        UUID openerId = openers.remove(id);
         activeMobs.remove(id);
-        activeInventories.remove(id);
-        openers.remove(id);
+        if (openerId != null && live != null) {
+            Player opener = Bukkit.getPlayer(openerId);
+            if (opener != null && opener.getOpenInventory().getTopInventory() == live) opener.closeInventory();
+        }
 
         Byte used = mob.getPersistentDataContainer().get(chestUsedKey, PersistentDataType.BYTE);
         if (used == null || used == 0) {
@@ -655,10 +724,10 @@ public final class MobChestListener implements Listener {
 
         byte[] stored = mob.getPersistentDataContainer().get(
                 chestLootKey, PersistentDataType.BYTE_ARRAY);
-        if (stored == null || stored.length == 0) return;
+        if (live == null && (stored == null || stored.length == 0)) return;
 
         try {
-            ItemStack[] remaining = ItemStack.deserializeItemsFromBytes(stored);
+            ItemStack[] remaining = live != null ? live.getContents() : ItemStack.deserializeItemsFromBytes(stored);
             for (ItemStack stack : remaining) {
                 if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) continue;
                 Item drop = mob.getWorld().dropItemNaturally(mob.getLocation(), stack.clone());

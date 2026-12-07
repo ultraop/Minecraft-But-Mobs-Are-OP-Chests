@@ -4,7 +4,7 @@ plugins {
 
 allprojects {
     group = "in.ultraop.mobchests"
-    version = "0.1.0-SNAPSHOT"
+    version = "1.0.0-rc.1"
     repositories {
         mavenCentral()
         maven(url = "https://repo.papermc.io/repository/maven-public/")

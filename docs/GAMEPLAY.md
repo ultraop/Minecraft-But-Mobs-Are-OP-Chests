@@ -9,3 +9,7 @@
 One player cannot open simultaneous mob sessions. Chest opening is aborted if the player leaves the world, disconnects, or moves more than eight blocks away. A missing or overflowing saved inventory is rejected rather than silently replaced.
 
 The generic Paper animation is not an independent split-body hinge; different entity renderers can interpret pitch differently. Custom relic visuals require the companion resource pack.
+
+## Creator mode
+
+New treasure discovery: 32-tick cinematic reveal by default, gold title and distinct relic sound and particles. Personal discovery milestones every ten newly revealed mobs. Existing saves do not receive duplicate discovery rewards. Freeze timeout defaults to 30 seconds. All effects are server-side and configurable.

@@ -57,17 +57,17 @@ jobs:
           PY
       - name: Verify plugin output
         run: |
-          test -f plugin/build/libs/UltraOP-MobChests-0.1.0-SNAPSHOT.jar
-          jar tf plugin/build/libs/UltraOP-MobChests-0.1.0-SNAPSHOT.jar | grep -q "in/ultraop/mobchests/listener/MobChestListener.class"
-          jar tf plugin/build/libs/UltraOP-MobChests-0.1.0-SNAPSHOT.jar | grep -q "in/ultraop/mobchests/loot/MobLootGenerator.class"
-          jar tf plugin/build/libs/UltraOP-MobChests-0.1.0-SNAPSHOT.jar | grep -q "in/ultraop/mobchests/loot/CustomMobItems.class"
-          jar tf plugin/build/libs/UltraOP-MobChests-0.1.0-SNAPSHOT.jar | grep -q "in/ultraop/mobchests/command/MobChestsCommand.class"
-          jar tf plugin/build/libs/UltraOP-MobChests-0.1.0-SNAPSHOT.jar | grep -q "plugin.yml"
-          ! jar tf plugin/build/libs/UltraOP-MobChests-0.1.0-SNAPSHOT.jar | grep -Eq "CustomItem\.class|GoldenFood|LiquidGold"
+          test -f plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar
+          jar tf plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar | grep -q "in/ultraop/mobchests/listener/MobChestListener.class"
+          jar tf plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar | grep -q "in/ultraop/mobchests/loot/MobLootGenerator.class"
+          jar tf plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar | grep -q "in/ultraop/mobchests/loot/CustomMobItems.class"
+          jar tf plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar | grep -q "in/ultraop/mobchests/command/MobChestsCommand.class"
+          jar tf plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar | grep -q "plugin.yml"
+          ! jar tf plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar | grep -Eq "CustomItem\.class|GoldenFood|LiquidGold"
       - name: Smoke test plugin on Paper 26.3
         run: |
           mkdir -p smoke/plugins
-          cp plugin/build/libs/UltraOP-MobChests-0.1.0-SNAPSHOT.jar smoke/plugins/MobChests.jar
+          cp plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar smoke/plugins/MobChests.jar
           python - <<'PY'
           import hashlib
           import json
@@ -180,6 +180,7 @@ jobs:
               return clean
           info = command(102, "mobchest info")
           assert "Custom weapons: 102" in info, info
+          assert "1.0.0-rc.1" in info, info
           status = command(103, "mobchest status")
           assert "Custom weapons: 102" in status, status
           items = command(104, "mobchest items")
@@ -203,7 +204,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="build-${GITHUB_SHA:0:12}"
-          cp plugin/build/libs/UltraOP-MobChests-0.1.0-SNAPSHOT.jar MobChests-Paper-26.3.jar
+          cp plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar MobChests-Paper-26.3-v1.0.0-rc.1.jar
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" MobChests-Paper-26.3.jar --target "$GITHUB_SHA" --prerelease --title "MobChests Paper 26.3 — preview $tag" --notes "Automated build and Paper smoke tests passed. Live multiplayer and resource-pack rendering are not certified. Resource pack distributed separately."
           fi

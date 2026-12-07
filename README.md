@@ -1,6 +1,8 @@
 # Minecraft But Mobs Are OP Chests
 
-Server-side Paper plugin by **UltraOP** for Minecraft Java 26.3 / Java 25.
+**Status:** Release candidate | **Version:** `1.0.0-rc.1` | **Platform:** Paper 26.3 / Java 25
+
+Server-side plugin by **UltraOP**. [Changelog](CHANGELOG.md) · [Project status](PROJECT_STATUS.md)
 
 [![Build](https://github.com/ultraop/Minecraft-But-Mobs-Are-OP-Chests/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ultraop/Minecraft-But-Mobs-Are-OP-Chests/actions/workflows/build.yml)
 
@@ -25,6 +27,10 @@ Server-side Paper plugin by **UltraOP** for Minecraft Java 26.3 / Java 25.
 - Remaining chest loot replaces native item drops after the chest has been used. Vanilla XP remains.
 - 102 custom relic definitions (including GOD OF THUNDER and SUN'S GRACE). Loot pools vary by mob; Warden and dragon pools have special rules.
 - Vanilla pitch animation is used; not all mob renderers show an identical opening pose.
+
+## Creator mode
+
+First discoveries have a configurable suspense animation, relic reveal sound and particles, and a personal discovery milestone every 10 new chests. Reopening never replays the discovery or generates new loot. Abandoned frozen mobs recover automatically after 30 seconds. Existing 102 weapon models and loot probabilities are unchanged.
 
 ## Commands
 
