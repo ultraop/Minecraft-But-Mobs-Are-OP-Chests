@@ -18,3 +18,8 @@ assert len({x[1] for x in items})==len(items)
 assert ('god_of_thunder','GOD OF THUNDER','MACE') in items
 assert ('suns_grace',"SUN'S GRACE",'MACE') in items
 print('Source regression guards passed; runtime behavior requires Paper tests.')
+
+assert 'holder.bind(inventory)' in l.split('private Inventory loadSavedInventory')[1].split('private void persistInventory')[0]
+assert 'Missing saved loot for used chest' in l
+assert 'Saved loot exceeds chest capacity; original data retained' in l
+assert 'opener.getLocation().distanceSquared(mob.getLocation()) > 64.0' in l

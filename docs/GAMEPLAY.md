@@ -1,19 +1,11 @@
 # Gameplay
 
-## Mob chest interaction
+1. First right-click freezes a supported mob in place.
+2. Second right-click animates the real mob using vanilla entity pitch and opens its loot GUI after a sound/particle effect.
+3. Loot is generated once, saved on the mob, and can be reopened without rerolling. Current 27-slot and legacy 54-slot inventories preserve their slots.
+4. Closing restores the original AI and physics state. Interrupted sessions recover saved loot.
+5. If the chest was used, remaining saved items replace native item drops on death. Normal XP remains.
 
-1. Mob starts with normal vanilla behaviour.
-2. First right-click freezes the Mob in place with a very subtle pitch tremble. It does not sit, become tamed or become a pet.
-3. Second right-click applies a smooth vanilla entity-pitch animation toward approximately -88 degrees. The real Mob remains visible with its original dimensions; AI and look goals remain disabled while the chest is open so the pose does not flicker up/down.
-4. A chest/firework sound and particles play. Half of the generated loot stacks (rounded up) pop upward with light horizontal scatter, targeting about 3–4 blocks from the Mob.
-5. The other half of the loot remains in one inventory GUI. Burst stacks are removed from the GUI before being spawned, so there is no duplicate.
-6. Closing the GUI after taking all, some or none of the items consumes the chest permanently. The pose returns to the saved rotation and the Mob's saved AI/physics state is restored.
-7. The Mob can then behave and be killed normally. If its chest was used, only the remaining saved chest items replace its normal item drops. Normal XP remains. If the chest was never opened, normal vanilla drops and XP remain.
+One player cannot open simultaneous mob sessions. Chest opening is aborted if the player leaves the world, disconnects, or moves more than eight blocks away. A missing or overflowing saved inventory is rejected rather than silently replaced.
 
-## Loot persistence
-
-Generate loot once per Mob and save the remaining GUI contents in the Mob's PersistentDataContainer. Inventory clicks, drags and closing refresh the saved contents. Do not reroll by reopening, relogging, chunk unload, ownership change or restart. Prevent simultaneous sessions. Burst items are removed before they are spawned.
-
-## Visual limitations
-
-This is not a real split-body chest hinge. It uses the vanilla entity pitch, with body yaw and native dimensions retained. Different Mob renderers may interpret pitch differently. Squid tentacles and arbitrary model bones cannot be animated independently by the generic Paper API and require a custom client renderer.
+The generic Paper animation is not an independent split-body hinge; different entity renderers can interpret pitch differently. Custom relic visuals require the companion resource pack.

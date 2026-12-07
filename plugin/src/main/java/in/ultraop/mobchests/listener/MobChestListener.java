@@ -139,7 +139,7 @@ public final class MobChestListener implements Listener {
             event.setCancelled(true);
             event.getPlayer().sendActionBar(Component.text("This mob chest is already opening."));
         }
-        // Reusable mob chests return to FROZEN after each close.
+        // Reusable mob chests return to NORMAL after a completed close.
     }
 
     private void freeze(Mob mob, Player player) {
@@ -200,7 +200,12 @@ public final class MobChestListener implements Listener {
 
             applyFrozenState(mob);
             Location anchor = readAnchor(mob);
-            if (anchor == null) return;
+            if (anchor == null) {
+                stopTask(freezeTasks.remove(id));
+                restoreNormalState(mob);
+                setState(mob, NORMAL);
+                return;
+            }
 
             if (!mob.getWorld().equals(anchor.getWorld())
                     || mob.getLocation().distanceSquared(anchor) > 0.0001) {
@@ -397,7 +402,18 @@ public final class MobChestListener implements Listener {
                 return;
             }
             Location anchor = readAnchor(mob);
-            if (anchor == null) return;
+            UUID openerId = openers.get(id);
+            Player opener = openerId == null ? null : Bukkit.getPlayer(openerId);
+            Inventory inventory = activeInventories.get(id);
+            if (anchor == null || opener == null || !opener.isOnline()
+                    || !opener.getWorld().equals(mob.getWorld())
+                    || opener.getLocation().distanceSquared(mob.getLocation()) > 64.0
+                    || opener.getOpenInventory().getTopInventory() != inventory) {
+                if (opener != null && inventory != null
+                        && opener.getOpenInventory().getTopInventory() == inventory) opener.closeInventory();
+                finishSession(id, false);
+                return;
+            }
             applyFrozenState(mob);
             if (!mob.getWorld().equals(anchor.getWorld())
                     || mob.getLocation().distanceSquared(anchor) > 0.0001) {
@@ -410,16 +426,20 @@ public final class MobChestListener implements Listener {
 
     private Inventory loadSavedInventory(Mob mob) {
         byte[] stored = mob.getPersistentDataContainer().get(chestLootKey, PersistentDataType.BYTE_ARRAY);
-        if (stored == null || stored.length == 0) return null;
+        if (stored == null || stored.length == 0) {
+            Byte used = mob.getPersistentDataContainer().get(chestUsedKey, PersistentDataType.BYTE);
+            if (used != null && used != 0) throw new IllegalStateException("Missing saved loot for used chest");
+            return null;
+        }
         ItemStack[] contents = ItemStack.deserializeItemsFromBytes(stored);
         // Preserve legacy 54-slot saves without discarding non-stackable loot.
+        MobChestInventoryHolder holder = new MobChestInventoryHolder(mob.getUniqueId());
         Inventory inventory = Bukkit.createInventory(
-                new MobChestInventoryHolder(mob.getUniqueId()), (contents.length == 54 ? 54 : MobLootGenerator.inventorySize(mob.getType())),
+                holder, (contents.length == 54 ? 54 : MobLootGenerator.inventorySize(mob.getType())),
                 Component.text(mob.getType().name().replace('_', ' ') + " Mob Chest",
                         NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
-        // Current 27-slot saves must retain their exact slot positions. Using
-        // addItem() here compacts gaps and makes a shuffled chest look ordered
-        // every time it is reopened. Only legacy 54-slot data is compacted.
+        holder.bind(inventory);
+        // Preserve slot positions in current 27-slot and legacy 54-slot saves.
         if (contents.length == inventory.getSize()) {
             inventory.setContents(contents);
             return inventory;
@@ -432,8 +452,7 @@ public final class MobChestListener implements Listener {
         }
         Map<Integer, ItemStack> overflow = inventory.addItem(savedItems.toArray(new ItemStack[0]));
         if (!overflow.isEmpty()) {
-            plugin.getLogger().warning("A legacy mob chest had more than 27 non-stackable stacks; "
-                    + overflow.size() + " overflow stack(s) could not fit for mob " + mob.getUniqueId());
+            throw new IllegalStateException("Saved loot exceeds chest capacity; original data retained");
         }
         return inventory;
     }
