@@ -20,6 +20,8 @@ import java.util.stream.Collectors;
 public final class CustomMobItems {
     public record Definition(String id,String name,Material material,EntityType source,int power,String[] enchants,String lore) {}
     private static final List<Definition> ITEMS = List.of(
+        new Definition("god_of_thunder", "GOD OF THUNDER", Material.MACE, EntityType.WITHER, 90, new String[]{"density:30","unbreaking:30","mending:1"}, "Wither Relic"),
+        new Definition("suns_grace", "SUN'S GRACE", Material.MACE, EntityType.WARDEN, 100, new String[]{"density:30","unbreaking:30","mending:1"}, "Warden Relic"),
         new Definition("kaal_dagger", "THUNDER WRATH", Material.BOW, EntityType.WITHER, 90, new String[]{"power:400","flame:10","punch:15","unbreaking:30","mending:1"}, "Wither Relic"),
         new Definition("garudra", "STORM REIGN", Material.BOW, EntityType.ELDER_GUARDIAN, 90, new String[]{"power:400","flame:10","punch:15","unbreaking:30","mending:1"}, "Abyss Relic"),
         new Definition("trinetra", "NIGHTFALL BOW", Material.BOW, EntityType.WITHER, 90, new String[]{"power:400","flame:10","punch:15","unbreaking:30","mending:1"}, "Wither Relic"),

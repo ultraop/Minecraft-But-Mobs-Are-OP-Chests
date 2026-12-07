@@ -120,7 +120,7 @@ public final class MobChestListener implements Listener {
                 || LOOT_OPEN.equals(state) || CLOSING.equals(state);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMobRightClick(PlayerInteractEntityEvent event) {
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND
                 || !(event.getRightClicked() instanceof Mob mob)
@@ -257,6 +257,10 @@ public final class MobChestListener implements Listener {
     private void beginOpening(Mob mob, Player player) {
         UUID id = mob.getUniqueId();
         if (openers.containsKey(id)) return;
+        if (openers.containsValue(player.getUniqueId())) {
+            player.sendActionBar(Component.text("Finish your current mob chest first."));
+            return;
+        }
 
         stopTask(freezeTasks.remove(id));
         setState(mob, OPENING);
@@ -304,7 +308,8 @@ public final class MobChestListener implements Listener {
         animateHeadPitch(mob, anchor.getPitch(), plugin.settings().openingHeadPitchDegrees(),
                 plugin.settings().openAnimationTicks(), OPENING, () -> {
                     if (!mob.isValid() || mob.isDead()) return;
-                    if (!player.isOnline()) {
+                    if (!player.isOnline() || !player.getWorld().equals(mob.getWorld())
+                            || player.getLocation().distanceSquared(mob.getLocation()) > 64.0) {
                         persistInventory(mob, inventory);
                         restoreNormalState(mob);
                         setState(mob, NORMAL);
@@ -319,6 +324,10 @@ public final class MobChestListener implements Listener {
                     persistInventory(mob, inventory);
                     try {
                         player.openInventory(inventory);
+                        if (player.getOpenInventory().getTopInventory() != inventory) {
+                            finishSession(id, false);
+                            return;
+                        }
                         player.sendActionBar(Component.text("Take what you need. Close the inventory and right-click the mob again to reopen this chest."));
                     } catch (RuntimeException exception) {
                         plugin.getLogger().severe("Could not open mob chest GUI for " + id + ": " + exception.getMessage());
@@ -403,9 +412,9 @@ public final class MobChestListener implements Listener {
         byte[] stored = mob.getPersistentDataContainer().get(chestLootKey, PersistentDataType.BYTE_ARRAY);
         if (stored == null || stored.length == 0) return null;
         ItemStack[] contents = ItemStack.deserializeItemsFromBytes(stored);
-        // Migrate old double-chest saves into the new compact single chest.
+        // Preserve legacy 54-slot saves without discarding non-stackable loot.
         Inventory inventory = Bukkit.createInventory(
-                new MobChestInventoryHolder(mob.getUniqueId()), MobLootGenerator.inventorySize(mob.getType()),
+                new MobChestInventoryHolder(mob.getUniqueId()), (contents.length == 54 ? 54 : MobLootGenerator.inventorySize(mob.getType())),
                 Component.text(mob.getType().name().replace('_', ' ') + " Mob Chest",
                         NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
         // Current 27-slot saves must retain their exact slot positions. Using
@@ -440,7 +449,7 @@ public final class MobChestListener implements Listener {
     private void persistOpenInventory(Inventory inventory) {
         if (!(inventory.getHolder() instanceof MobChestInventoryHolder holder)) return;
         Mob mob = activeMobs.get(holder.mobId());
-        if (mob != null && LOOT_OPEN.equals(getState(mob))) {
+        if (mob != null && activeInventories.get(holder.mobId()) == inventory && LOOT_OPEN.equals(getState(mob))) {
             persistInventory(mob, inventory);
         }
     }
@@ -464,7 +473,8 @@ public final class MobChestListener implements Listener {
     public void onInventoryClose(InventoryCloseEvent event) {
         if (!(event.getInventory().getHolder() instanceof MobChestInventoryHolder holder)) return;
         Mob mob = activeMobs.get(holder.mobId());
-        if (mob != null) persistInventory(mob, event.getInventory());
+        if (mob == null || activeInventories.get(holder.mobId()) != event.getInventory()) return;
+        persistInventory(mob, event.getInventory());
         finishSession(holder.mobId(), true);
     }
 
@@ -675,7 +685,7 @@ public final class MobChestListener implements Listener {
                 openers.remove(id);
                 setState(mob, FROZEN);
                 applyFrozenState(mob);
-                startFreezeEnforcer(mob);
+                // Resume the freeze task only when the chunk loads again.
             }
         }
     }
@@ -761,7 +771,7 @@ public final class MobChestListener implements Listener {
                 openers.remove(mobId);
                 setState(mob, FROZEN);
                 applyFrozenState(mob);
-                startFreezeEnforcer(mob);
+                // Never schedule tasks while the plugin is disabling.
             }
         }
         activeInventories.clear();

@@ -1,0 +1,20 @@
+from pathlib import Path
+import re
+p=Path('plugin/src/main/java/in/ultraop/mobchests')
+l=(p/'listener/MobChestListener.java').read_text()
+c=(p/'command/MobChestsCommand.java').read_text()
+m=(p/'loot/CustomMobItems.java').read_text()
+assert 'openers.containsValue(player.getUniqueId())' in l
+assert 'activeInventories.get(holder.mobId()) != event.getInventory()' in l
+assert 'player.getOpenInventory().getTopInventory() != inventory' in l
+assert 'contents.length == 54 ? 54' in l
+assert 'startFreezeEnforcer(mob)' not in l.split('public void shutdown()')[1]
+assert 'startFreezeEnforcer(mob)' not in l.split('public void onChunkUnload')[1].split('private void persistPlayerOpenInventory')[0]
+assert 'if(d!=null&&p.hasPermission("mobchests.admin"))' in c
+items=re.findall(r'new Definition\("([^"]+)",\s*"([^"]+)",\s*Material\.(\w+)',m)
+assert len(items)==102, len(items)
+assert len({x[0] for x in items})==len(items)
+assert len({x[1] for x in items})==len(items)
+assert ('god_of_thunder','GOD OF THUNDER','MACE') in items
+assert ('suns_grace',"SUN'S GRACE",'MACE') in items
+print('Source regression guards passed; runtime behavior requires Paper tests.')

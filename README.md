@@ -25,3 +25,12 @@ Paper plugin for Minecraft Java 26.3 (Java 25).
 
 ## Build
 GitHub Actions builds the Paper plugin with Java 25 and Gradle 9.5.1. The JAR is created in `plugin/build/libs/`.
+
+## Stability update (candidate)
+
+- Existing reusable, persistent loot behavior retained; no rerolls.
+- Public item browser is preview-only; administrators can grant items.
+- Prevent parallel opening sessions by one player; reject cancelled interactions and stale inventories.
+- Preserve legacy 54-slot loot, avoid scheduling during shutdown or chunk unload.
+- Add GOD OF THUNDER and SUN'S GRACE mace definitions to match supplied pack selectors.
+- Resource pack distributed separately pending third-party redistribution permission. Java 25 and Paper 26.3 required. This branch must pass CI and in-game checks before release.
