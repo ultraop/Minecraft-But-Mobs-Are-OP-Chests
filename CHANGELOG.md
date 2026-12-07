@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.0.0-rc.1 — 2026-12-07
+- Fixed release asset filename mismatch; publish uses the same computed filename as the copied artifact.
 - Added configurable first-discovery cinematic, rarity feedback and personal milestones.
 - Tagged new relics without changing pack selectors or loot probabilities.
 - Added abandoned freeze timeout and live-inventory death cleanup.

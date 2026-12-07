@@ -204,7 +204,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="build-${GITHUB_SHA:0:12}"
-          cp plugin/build/libs/UltraOP-MobChests-1.0.0-rc.1.jar MobChests-Paper-26.3-v1.0.0-rc.1.jar
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" MobChests-Paper-26.3.jar --target "$GITHUB_SHA" --prerelease --title "MobChests Paper 26.3 — preview $tag" --notes "Automated build and Paper smoke tests passed. Live multiplayer and resource-pack rendering are not certified. Resource pack distributed separately."
+          version=$(sed -n 's/^version: //p' plugin/src/main/resources/plugin.yml)
+          asset="MobChests-Paper-26.3-v${version}.jar"
+          cp "plugin/build/libs/UltraOP-MobChests-${version}.jar" "$asset"
+          test -s "$asset"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber
+          else
+            gh release create "$tag" "$asset" --target "$GITHUB_SHA" --prerelease --title "MobChests Paper 26.3 — $version" --notes "Automated build and Paper smoke tests passed. Live multiplayer and resource-pack rendering require manual validation."
           fi
